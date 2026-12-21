@@ -8,6 +8,7 @@ using CSV
 
 include("beta_ensemble_theory.jl")
 include("beta_ensemble_sampling.jl")
+include("discrete_beta_ensemble_sampling.jl")
 include("sixv_beta_ensemble.jl")
 
 function find_empirical_first_moment(N::Integer, β::Real, zeta::Real) 
@@ -44,30 +45,37 @@ function test_first_moments()
     Plots.savefig(myplot, "conjectured_subleading_deriv")
 end
 
+function discrete_equilibrium_density(a, b, x)
+    if x < a
+        return 1/2
+    end
+    if x < b
+        return (1/(pi)) * acos(sqrt(b*(x-a)) / sqrt(x*(b-a)))
+    end 
+    return 0
+end
+
 if abspath(PROGRAM_FILE) == @__FILE__    
     # Random.seed!(1)
-    N, β = 256, 4.0
-    zeta = 0
-    current_V(x) = (2 / β) * my_V(zeta, x)
-    (a,b) = my_endpoints(zeta)
-    println((a,b))
-    current_rho(x) = my_rho(zeta, x)
+    N = 2048
 
-    csv_file_name = "example_sample.csv"
-    local X
-    if isfile(csv_file_name)
-        df = CSV.read(csv_file_name, DataFrame)
-        X = Matrix{Float64}(df)
-    else
-        X = sample_loggas(current_V, β, N; n_samples=10000, n_adapts=500) 
-        CSV.write("example_sample.csv", Tables.table(X), writeheader=false)
-    end
+    q = 0.1
+    a = 2*tanh(-log(q)/4)
+    b = 2*coth(-log(q)/4)
 
-    bin_range = range(a, b, length=128)
+    bin_range = range(0, b, length=50)
+    # cdf_evaluated
+    xs = range(0, b, length=100)
+    dens(x) = discrete_equilibrium_density(a,b, x)
+    densities = dens.(xs)
 
-    histogram_plot = Plots.barhist(vec(X), bins=bin_range, label="N = 256", normalize=:pdf)
-    plot!(current_rho, label="Equilibrium density", lw=3, color=:red)
+    
+    (samples, acceptance_rate, accepted, proposals) = sample_discrete_beta4(N, q; burnin_sweeps=10000, n_samples=40000)
+    histogram_plot = Plots.barhist(vec(samples)/N, bins=bin_range, normalize=:pdf)
+    Plots.plot!(xs, densities)
+    
+    CSV.write("example_discrete_sample.csv", Tables.table(samples), writeheader=false)
 
 
-    Plots.savefig(histogram_plot, "plots/histogram_absolutevalue")
+    Plots.savefig(histogram_plot, "plots/discrete_histogram")
 end
