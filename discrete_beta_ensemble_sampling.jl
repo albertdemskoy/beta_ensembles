@@ -1,11 +1,5 @@
 using Random
 
-"""
-    is_legal_discrete_beta4_configuration(k)
-
-Return whether `k` is an ordered configuration of positive integer particles
-whose adjacent particles are separated by at least two sites.
-"""
 function is_legal_discrete_beta4_configuration(k::AbstractVector{<:Integer})
     isempty(k) && return false
     k[1] >= 1 || return false
@@ -24,19 +18,7 @@ function _check_discrete_beta4_parameters(n::Integer, q::Real,
     return nothing
 end
 
-@inline function _discrete_beta4_pair_logterm(d::Integer)
-    absd = abs(float(d))
-    absd >= 2 || return -Inf
-    return 2 * log(absd) + log(absd^2 - 1)
-end
 
-"""
-    log_discrete_beta4_density(k, q)
-
-Evaluate the unnormalised log-density of the geometric discrete beta-four
-ensemble.  `k` must be a legal ordered configuration and `q` must satisfy
-`0 < q < 1`; the omitted normalising constant is independent of `k`.
-"""
 function log_discrete_beta4_density(k::AbstractVector{<:Integer}, q::Real)
     is_legal_discrete_beta4_configuration(k) ||
         throw(ArgumentError("k must be positive, ordered, and have gaps of at least two"))
@@ -49,7 +31,13 @@ function log_discrete_beta4_density(k::AbstractVector{<:Integer}, q::Real)
     return result
 end
 
-@inline function _is_legal_discrete_beta4_move(k::Vector{Int}, i::Int, proposed::Int)
+function _discrete_beta4_pair_logterm(d::Integer)
+    absd = abs(float(d))
+    absd >= 2 || return -Inf
+    return 2 * log(absd) + log(absd^2 - 1)
+end
+
+function _is_legal_discrete_beta4_move(k::Vector{Int}, i::Int, proposed::Int)
     proposed >= 1 || return false
     i > 1 && proposed - k[i - 1] < 2 && return false
     i < length(k) && k[i + 1] - proposed < 2 && return false
@@ -67,7 +55,6 @@ function _discrete_beta4_logratio(k::Vector{Int}, i::Int, proposed::Int, logq::R
     return result
 end
 
-"""Attempt one specified local Metropolis proposal and return whether it was accepted."""
 function _discrete_beta4_attempt!(rng::AbstractRNG, k::Vector{Int}, i::Int,
                                   direction::Int, logq::Real)
     

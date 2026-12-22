@@ -5,6 +5,7 @@ using Statistics
 include(joinpath(@__DIR__, "..", "discrete_beta_ensemble_sampling.jl"))
 
 @testset "discrete beta=4 sampler" begin
+    @test is_legal_discrete_beta4_configuration([])
     @test is_legal_discrete_beta4_configuration([1, 3, 5])
     @test !is_legal_discrete_beta4_configuration([1, 2, 5])
     @test !is_legal_discrete_beta4_configuration([0, 3, 5])
