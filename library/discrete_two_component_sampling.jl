@@ -1,14 +1,17 @@
 using Random
 
-function sample_discrete_two_component(nk::Integer, nl::Integer, w::Function;
+function sample_discrete_twocomponent(nk::Integer, nl::Integer, w::Function;
                                burnin_sweeps::Integer=1_000,
                                n_samples::Integer=1_000,
                                rng::AbstractRNG=Random.default_rng()) 
-    _check_discrete_beta4_parameters(n, q, burnin_sweeps, n_samples)
-
+    
     # start with all l's to the right of all k's
     k = collect(1:(nk))
     l = collect(nk+1:2:(2*nl + nk - 1))
+
+    # start with all l's to the left of all k's
+    k = collect(2*nl:(2*nl - 1 + nk))
+    l = collect(1:2:(2*nl - 1))
 
     samples_k = Matrix{Int}(undef, nk, n_samples)
     samples_l = Matrix{Int}(undef, nl, n_samples)
@@ -17,10 +20,13 @@ function sample_discrete_two_component(nk::Integer, nl::Integer, w::Function;
     proposals = 0
 
     for sweep in 1:(burnin_sweeps + n_samples)
-        for _ in 1:n
-            is_k = rand(rng, 1:n) > nk
-            i = is_k ? rand(rng, 1:nk) : rand(rng, 1:nl)
+        for _ in 1:(nk+nl)
+            is_k = rand(rng, 1:(nk + nl)) > nk
+            i = is_k ? rand(rng, 1:nk) : rand(rng, 1:nl)            
             direction = rand(rng, Bool) ? 1 : -1
+            if (!is_k && direction == 1 && i == 2)
+                time_to_break = true
+            end
             accepted += is_k ? Int(_discrete_k_attempt!(rng, k, l, i, direction, w)) : Int(_discrete_l_attempt!(rng, k, l, i, direction, w)) 
             proposals += 1
         end
@@ -42,7 +48,7 @@ function _discrete_k_attempt!(rng::AbstractRNG, k::Vector, l::Vector, i::Int, di
     can_jump = false
     if direction == 1
         for j in eachindex(l)
-            if (l[j] == k[i] + 1) && (j == length(l) || l[j + 1] >= l[j] + 3)
+            if (l[j] == k[i] + 1) && (j == length(l) || l[j+1] >= l[j] + 3)
                 can_jump = true
             end
         end
@@ -50,7 +56,7 @@ function _discrete_k_attempt!(rng::AbstractRNG, k::Vector, l::Vector, i::Int, di
         proposed = can_jump ? k[i] + 3 : k[i] + 1
     elseif direction == -1
         for j in eachindex(l)
-            if (l[j] == k[i] - 2) && (j == 1 || l[j -1] <= l[j] - 3)
+            if (l[j] == k[i] - 2) && (j == 1 || (l[j-1] <= l[j] - 3))
                 can_jump = true
             end
         end
@@ -73,7 +79,7 @@ function _discrete_l_attempt!(rng::AbstractRNG, k::Vector, l::Vector,
     
     proposed = l[i] + direction
 
-    _is_legal_discrete_k_move(k,l,i,proposed) || return false
+    _is_legal_discrete_l_move(k,l,i,proposed) || return false
 
     logratio = _discrete_twocomponent_l_logratio(k, l, i, proposed, w)
     if logratio >= 0 || log(rand(rng)) < logratio
@@ -148,7 +154,7 @@ end
 function _discrete_mixed_logterm(k::Integer, l::Integer)
     absd = abs(float(l-k))
     (absd >= 1 && (l - k + 1) != 0) || return -Inf
-    return log(l-k) + log(l-k + 1)
+    return log((l-k)*(l - k + 1))
 end
 
 function _is_legal_discrete_k_move(k::Vector{Int}, l::Vector{Int}, i::Int, proposed::Int)
